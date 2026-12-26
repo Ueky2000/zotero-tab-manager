@@ -73,7 +73,7 @@ Tab Manager 把顶部拥挤的标签，整理成有主题、有颜色、有阅�
 
 适合经常同时阅读多篇论文、并行推进多个课题，以及习惯把文献一直开着的人。
 
-自 **v1.0.0** 起，插件支持 **Zotero 7–10**。
+**v1.0.1** 支持 **Zotero 7–11**。
 
 ## 快速开始
 
@@ -83,14 +83,12 @@ Tab Manager 把顶部拥挤的标签，整理成有主题、有颜色、有阅�
 
 已有旧版可直接覆盖安装；必要时重启 Zotero。
 
-> 当前安装包面向 Zotero 7–10，具体验证范围见下方兼容性说明。
-
 <details>
-<summary>最近更新 · v1.0.0 正式版：专注 Zotero 7–10</summary>
+<summary>最近更新 · v1.0.1 支持 Zotero 11</summary>
 
-- 移除 Zotero 6 专用代码、旧版设置窗口和转译构建流程，统一使用 Zotero 7–10 原生接口。
-- 原有分组、颜色、备注、设置和阅读现场可继续使用，覆盖安装即可升级。
-- Zotero 6 用户请下载 [0.6.6](https://github.com/Ueky2000/zotero-tab-manager/releases/tag/v0.6.6)；为减少维护成本，本插件后续不再对 Zotero 6 进行更新维护。
+- 文献库和固定标签继续由 Zotero 显示。取消固定文献后，可回到原有分组。
+- 可把文献标签拖到另一 Zotero 窗口的分组中。
+- 覆盖安装后可继续使用原有分组、备注、设置和阅读现场。
 
 [下载最新版本](https://github.com/Ueky2000/zotero-tab-manager/releases/latest) · [完整更新日志](docs/CHANGELOG.md)
 
@@ -109,12 +107,14 @@ Tab Manager 把顶部拥挤的标签，整理成有主题、有颜色、有阅�
 
 ## 兼容性
 
-**v1.0.0 及后续版本支持 Zotero 7.0–10.0.x。**
+**v1.0.1 支持 Zotero 7.0 至 11.x。**
 
 > **Zotero 6 用户请下载 [0.6.6](https://github.com/Ueky2000/zotero-tab-manager/releases/tag/v0.6.6)。** 为减少维护成本，本插件不再对 Zotero 6 版本进行更新维护。
 
 <details>
 <summary>查看已验证版本与测试范围</summary>
+
+v1.0.1 已在 Windows 上使用 Zotero 11.0 和独立配置验证，包括多个文献库标签、固定标签、跨窗口拖放、原生设置，以及 20 篇 PDF 的阅读现场恢复。
 
 2026-11-19 在 Windows 上，使用独立配置、独立数据库和实际 v1.0.0 XPI 进行界面与核心功能检查：
 

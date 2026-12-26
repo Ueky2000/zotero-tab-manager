@@ -14,7 +14,7 @@ async function runCompatHarness(Zotero, Services, pluginRoot, outputFile, fixtur
     if(typeof plugin.disable==='function')await plugin.disable();else {plugin.userDisabled=true;await wait(100);}
     check('Disable removes UI',!w.document.getElementById('ztg-inline'));
     scope={Zotero,Services};
-    Services.scriptloader.loadSubScript(pluginRoot+'src/core.js',scope,'UTF-8');
+    Services.scriptloader.loadSubScriptWithOptions(pluginRoot+'src/core.js',{target:scope,charset:'UTF-8',allowUnsafeURL:true});
     await scope.startup();
     const p=scope.TabGroups,c=p.windows.get(w),tabs=w.Zotero_Tabs,d=w.document;
     const a=await Zotero.Attachments.linkFromFile({file:fixtureDir+'fixture-a.pdf'});
@@ -56,7 +56,7 @@ async function runCompatHarness(Zotero, Services, pluginRoot, outputFile, fixtur
     check('Reader initialization finishes before native popup stress',readerReady());
     tabs.select('zotero-pane');w.focus();await wait(200);
     check('Suggestion toolbar label is visible',d.getElementById('ztg-suggestions').getBoundingClientRect().width>70);
-    const stress={};Services.scriptloader.loadSubScript(pluginRoot+'tests/overflow.js',stress,'UTF-8');
+    const stress={};Services.scriptloader.loadSubScriptWithOptions(pluginRoot+'tests/overflow.js',{target:stress,charset:'UTF-8',allowUnsafeURL:true});
     await stress.testOverflow(Zotero,p,w,check,wait,a.id);
     p.stop();check('Cleanup removes all controls',!d.getElementById('ztg-inline')&&!d.getElementById('ztg-search'));
     check('Cleanup restores native library tab',Array.from(d.querySelectorAll('#tab-bar-container [data-id="zotero-pane"]')).some(n=>n.getBoundingClientRect().width>0));
@@ -187,7 +187,17 @@ async function runGroupListHarness(Zotero,Services,outputFile,fixtureDir){
     check('Threshold defaults to seven',p.getSettings().verticalThreshold===7);
     const searchButton=w.document.getElementById('ztg-search'),suggestButton=w.document.getElementById('ztg-suggestions'),searchPopup=w.document.getElementById('ztg-search-panel');
     const utils=w.windowUtils||w.QueryInterface(Components.interfaces.nsIInterfaceRequestor).getInterface(Components.interfaces.nsIDOMWindowUtils);
-    const clickButton=button=>{const rect=button.getBoundingClientRect();for(const type of ['mousedown','mouseup'])utils.sendMouseEvent(type,rect.left+rect.width/2,rect.top+rect.height/2,0,1,0);};
+    const clickButton = button => {
+      const rect = button.getBoundingClientRect();
+      const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+      for (const type of ['mousedown', 'mouseup']) {
+        if (w.synthesizeMouseEvent) {
+          w.synthesizeMouseEvent(type, x, y, { button: 0, clickCount: 1 }, { isDOMEventSynthesized: true });
+        } else {
+          utils.sendMouseEvent(type, x, y, 0, 1, 0);
+        }
+      }
+    };
     clickButton(searchButton);await until(()=>searchPopup.state==='open');
     clickButton(searchButton);await until(()=>searchPopup.state==='closed');check('Search button opens on first click and closes on second click',true);
     clickButton(suggestButton);await until(()=>c.suggestionsPopup&&c.suggestionsPopup.state==='open');
@@ -293,7 +303,11 @@ async function runGroupListHarness(Zotero,Services,outputFile,fixtureDir){
     check('Disabling rename hides its menu action and immediately restores the default heading',!hasRename(menu)&&p.state.ungroupedName==='未分组'&&c.root.querySelector('.ztg-ungrouped').textContent.includes('未分组')&&!c.root.querySelector('.ztg-ungrouped').textContent.includes('待阅读'));menu.hidePopup();await wait(100);
     p.load();c.refresh();check('The restored default name survives preference reload',p.state.ungroupedName==='未分组'&&c.root.querySelector('.ztg-ungrouped').textContent.includes('未分组'));
     const footer=preferences.document.getElementById('tm-settings-footer'),links=footer?[...footer.querySelectorAll('a')].map(a=>a.getAttribute('href')):[];
-    check('The separated final settings row shows the running plugin version',footer&&footer.parentElement.lastElementChild===footer&&preferences.getComputedStyle(footer).borderTopStyle==='solid'&&p.pluginVersion==='1.0.0'&&footer.textContent.includes('1.0.0'));
+    const { AddonManager } = parseInt(Zotero.version, 10) >= 8
+      ? ChromeUtils.importESModule('resource://gre/modules/AddonManager.sys.mjs')
+      : ChromeUtils.import('resource://gre/modules/AddonManager.jsm');
+    const installed = await AddonManager.getAddonByID('tab-groups@local.zotero');
+    check('The separated final settings row shows the running plugin version',footer&&footer.parentElement.lastElementChild===footer&&preferences.getComputedStyle(footer).borderTopStyle==='solid'&&p.pluginVersion===installed.version&&footer.textContent.includes(installed.version));
     check('Project and feedback links match the supplied destinations',links.includes('https://github.com/Ueky2000/zotero-tab-manager')&&links.includes('https://xhslink.cn/o/5yD58jP6BNV')&&links.includes('mailto:ueky@foxmail.com'));
     const autoDissolve=preferences.document.getElementById('tm-setting-dissolveOnGroupClose');
     check('Auto-dissolve is optional and ungrouped color is absent from settings',autoDissolve&&!autoDissolve.checked&&!preferences.document.getElementById('tm-setting-ungroupedColor'));
@@ -304,6 +318,40 @@ async function runGroupListHarness(Zotero,Services,outputFile,fixtureDir){
     const reopened=tabs.add({type:'reader-unloaded',title:'Reopened paper',data:{itemID:paper.data.itemID},select:false});c.refresh();
     check('Reopening a paper recreates its automatically dissolved group',p.groupOf(tabs._tabs.find(t=>t.id===reopened.id))==='vertical-test'&&p.state.groups.find(g=>g.id==='vertical-test').color==='#21866a');
     preferences.close();
+    if (tabs.isLibraryTab) {
+      const library = tabs.add({ type: 'library-unloaded', title: 'Second test library', select: false });
+      const newLibrary = () => w.document.querySelector(`.tabs-wrapper .tab[data-id="${library.id}"]`);
+      await until(() => newLibrary()?.getBoundingClientRect().width > 0);
+      check('Unloaded library tab stays visible in the native strip', tabs.isLibraryTab(library.id));
+      check('Library tabs are excluded from document search and groups',
+        !p.search(tabs, '').some(t => t.id === library.id) && !c.root.querySelector(`[data-id="${library.id}"]`));
+      tabs.setPinned(reopened.id, true);
+      await until(() => w.document.querySelector(`.pinned-tabs .tab[data-id="${reopened.id}"]`)?.getBoundingClientRect().width > 0);
+      check('Pinned papers keep their native tab and stay outside bulk close',
+        !c.root.querySelector(`[data-id="${reopened.id}"]`) && !p.closeGroup(w, 'vertical-test').includes(reopened.id));
+      check('Pinned paper is still searchable', p.search(tabs, '').some(t => t.id === reopened.id));
+      tabs.setPinned(reopened.id, false);
+      check('Group assignment survives unpinning', p.groupOf(tabs._tabs.find(t => t.id === reopened.id)) === 'vertical-test');
+      const fixture = await Zotero.Attachments.linkFromFile({ file: fixtureDir + 'fixture-b.pdf' });
+      const other = Zotero.openMainWindow({ readerTabState: { itemID: fixture.id, title: 'Separate reader' } });
+      try {
+        await until(() => p.windows.has(other) && other.Zotero_Tabs._tabs.some(t => t.data?.itemID === fixture.id));
+        const target = p.windows.get(other);
+        check('Tab Manager mounts in a reader-only window', !other.Zotero_Tabs._tabs.some(t => other.Zotero_Tabs.isLibraryTab(t.id)));
+        const heading = target.root.querySelector('.ztg-ungrouped');
+        const dataTransfer = new other.DataTransfer();
+        dataTransfer.setData('zotero/tab', JSON.stringify({ windowID: tabs.windowID, id: reopened.id }));
+        heading.dispatchEvent(new other.DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }));
+        await until(() => !tabs._tabs.some(t => t.id === reopened.id));
+        const moved = () => other.Zotero_Tabs._tabs.find(t => t.data?.itemID === paper.data.itemID);
+        await until(() => !!moved() && p.groupOf(moved()) === '');
+        check('Cross-window drop moves the paper and assigns the target group', !!moved());
+      } finally {
+        other.close();
+      }
+      await until(() => !p.windows.has(other));
+      check('Closing the reader-only window removes its controller', true);
+    }
     p.stop();check('Shutdown removes the popup',!w.document.getElementById('ztg-group-panel'));
   }catch(error){results.push({error:String(error),stack:error.stack});}
   await Zotero.File.putContentsAsync(outputFile,JSON.stringify({version:Zotero.version,platform:'Windows',suite:'groups-unloaded-fixtures',passed:results.every(x=>x.passed===true),results},null,2));
@@ -333,7 +381,7 @@ async function runWorkspaceHarness(Zotero,Services,outputFile,fixtureDir){
     p.setRemark(find(items[0]),'Saved experiment');p.setCollapsed('workspace-b',true);
     check('Save captures twenty documents',p.saveWorkspace(w).ok&&p.state.workspace.tabs.length===20);
     const saved=JSON.stringify(p.state.workspace);
-    tabs.closeAll();await wait(2000);c.refresh();
+    tabs.close(tabs._tabs.filter(t => p.isDocumentTab(t)).map(t => t.id));await wait(2000);c.refresh();
     check('Closing all tabs retains the saved snapshot',tabs._tabs.length===1&&JSON.stringify(p.state.workspace)===saved);
     let done=false;let failure;
     p.restoreWorkspace().then(value=>{restoreResult=value;done=true;},error=>{failure=error;done=true;});

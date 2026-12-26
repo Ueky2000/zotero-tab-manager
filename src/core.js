@@ -118,13 +118,27 @@ var TabGroups = {
     const nameWidth = [...g.name].reduce((width, ch) => width + (ch.charCodeAt(0) > 255 ? 12 : 7), 0);
     return Math.min(280, Math.max(96, 58 + nameWidth));
   },
+  isDocumentTab(tab) {
+    return !!tab && !['library', 'library-loading', 'library-unloaded'].includes(tab.type);
+  },
+  isGroupedTab(tab) {
+    return this.isDocumentTab(tab) && !tab.pinned;
+  },
+  canCloseTab(tabs, tab) {
+    return this.isGroupedTab(tab) && (tabs.canClose?.(tab.id) ?? true);
+  },
   closeGroup(win, id) {
     const tabs = win.Zotero_Tabs;
-    const ids = tabs._tabs.filter(t => t.type !== 'library' && this.groupOf(t) === id).map(t => t.id);
+    const ids = tabs._tabs.filter(t => this.canCloseTab(tabs, t) && this.groupOf(t) === id).map(t => t.id);
     const dissolve=!!id&&!this.readOnly&&this.getSettings&&this.getSettings().dissolveOnGroupClose;
     if(dissolve&&this.syncTabs)for(const [w,c] of this.windows)this.syncTabs(w,c);
+    // The last tab is protected when native closing would quit Zotero.
+    if (ids.length && ids.length === tabs._tabs.length && tabs.isLibraryTab
+        && this.mainWindows().length === 1 && !Zotero.isMac) {
+      ids.splice(ids.indexOf(tabs.selectedID), 1);
+    }
     if (ids.length) tabs.close(ids);
-    if(dissolve&&ids.length&&![...this.windows.keys(),win].some(w=>w.Zotero_Tabs._tabs.some(t=>t.type!=='library'&&this.groupOf(t)===id))){
+    if(dissolve&&ids.length&&![...this.windows.keys(),win].some(w=>w.Zotero_Tabs._tabs.some(t=>this.isDocumentTab(t)&&this.groupOf(t)===id))){
       // Capture closed-paper memories while the group still exists.
       if(this.syncTabs)for(const [w,c] of this.windows)this.syncTabs(w,c);
       this.dissolveGroup(id);
@@ -144,7 +158,7 @@ var TabGroups = {
   track(tabs, previousSelected) {
     if (this.readOnly) return tabs.selectedID;
     const now = Date.now(); let changed = false;
-    for (const tab of tabs._tabs.filter(t => t.type !== 'library')) {
+    for (const tab of tabs._tabs.filter(t => this.isDocumentTab(t))) {
       const key = this.key(tab); if (!key) continue;
       const old = this.state.history[key];
       if (!old || !Number.isFinite(old.firstSeen) || old.firstSeen <= 0) {
@@ -153,7 +167,7 @@ var TabGroups = {
     }
     if (previousSelected !== tabs.selectedID) {
       for (const id of [previousSelected, tabs.selectedID]) {
-        const tab = tabs._tabs.find(t => t.id === id && t.type !== 'library');
+        const tab = tabs._tabs.find(t => t.id === id && this.isDocumentTab(t));
         const key = this.key(tab);
         if (key && this.state.history[key]) { this.state.history[key].lastViewed = now; changed = true; }
       }
@@ -165,7 +179,7 @@ var TabGroups = {
   },
   suggestions(tabs, now = Date.now()) {
     const day = 86400000;
-    return tabs._tabs.filter(t => t.type !== 'library' && t.id !== tabs.selectedID).map(tab => {
+    return tabs._tabs.filter(t => this.canCloseTab(tabs, t) && t.id !== tabs.selectedID).map(tab => {
       const h = this.state.history[this.key(tab)];
       const viewed = Number.isFinite(h?.lastViewed) && h.lastViewed > 0;
       const since = viewed ? h.lastViewed : h?.firstSeen;
@@ -182,7 +196,7 @@ var TabGroups = {
     }
   },
   key(tab) {
-    const item = tab?.data?.itemID && Zotero.Items.get(tab.data.itemID);
+    const item = this.isDocumentTab(tab) && tab.data?.itemID && Zotero.Items.get(tab.data.itemID);
     return item ? `${item.libraryID}:${item.key}` : null;
   },
   remark(tab) {
@@ -231,7 +245,7 @@ var TabGroups = {
   search(tabs, query) {
     const normalize = s => String(s).normalize('NFKC').toLocaleLowerCase();
     const terms = normalize(query).trim().split(/\s+/).filter(Boolean);
-    return tabs._tabs.filter(t => t.type !== 'library' && terms.every(term => normalize(`${this.remark(t).note}\n${this.originalName(t)}\n${t.title}`).includes(term)));
+    return tabs._tabs.filter(t => this.isDocumentTab(t) && terms.every(term => normalize(`${this.remark(t).note}\n${this.originalName(t)}\n${t.title}`).includes(term)));
   },
   groupOf(tab) {
     const id = this.state.assignments[this.key(tab)];
@@ -272,6 +286,7 @@ var TabGroups = {
     const host = doc.getElementById('tab-bar-container');
     const inner = host?.querySelector('.tab-bar-inner-container');
     if (!inner) return;
+    const nativeWindowTabs = typeof tabs.isLibraryTab === 'function';
     const h = (tag, text) => {
       const n = doc.createElementNS('http://www.w3.org/1999/xhtml', tag);
       if (text !== undefined) n.textContent = text;
@@ -320,6 +335,12 @@ var TabGroups = {
       #tab-bar-container[data-ztg-inline] .tabs-wrapper,
       #tab-bar-container[data-ztg-inline] .scroll-start-arrow,
       #tab-bar-container[data-ztg-inline] .scroll-end-arrow { display:none !important; }
+      #tab-bar-container[data-ztg-native-window-tabs] .pinned-tabs { min-width:0; max-width:28%; overflow:auto hidden; }
+      #tab-bar-container[data-ztg-native-window-tabs] .pinned-tabs:not(:has(.tab)) { display:none !important; }
+      #tab-bar-container[data-ztg-native-window-tabs] .tabs-wrapper:has([data-ztg-library]) { display:flex !important; flex:0 1 auto; min-width:0; max-width:28%; }
+      #tab-bar-container[data-ztg-native-window-tabs] .tabs-wrapper .tabs { position:static; overflow:auto hidden; scrollbar-width:thin; }
+      #tab-bar-container[data-ztg-native-window-tabs] .tabs-wrapper :is(.tab:not([data-ztg-library]),.spacer,.tab-drop-indicator) { display:none !important; }
+      #tab-bar-container[data-ztg-native-window-tabs] .tabs-wrapper [data-ztg-library] { flex:0 0 140px; min-width:100px; }
       #ztg-inline { display:flex; align-items:center; flex:1 1 0%; width:0; min-width:0; height:38px; overflow-x:auto; overflow-y:hidden; scrollbar-width:thin; -moz-window-dragging:no-drag; font:12px system-ui; }
       #ztg-inline .ztg-section { display:flex; align-items:center; flex:none; height:32px; border-bottom:2px solid var(--ztg-color,transparent); }
       #ztg-inline > * + * { margin-inline-start:5px; }
@@ -349,7 +370,7 @@ var TabGroups = {
       #ztg-search-panel .ztg-search-primary { font-weight:600; }
       #ztg-search-panel .ztg-search-secondary { color:var(--fill-secondary,inherit); font-size:12px; }
       .ztg-color-option .menu-iconic-left { display:flex !important; visibility:visible !important; }
-      .ztg-color-option .menu-iconic-icon { display:flex !important; visibility:visible !important; width:14px !important; height:14px !important; margin:1px; border-radius:3px; background-color:var(--ztg-swatch) !important; border:1px solid #8885; list-style-image:none !important; }
+      .ztg-color-option :is(.menu-iconic-icon,.menu-icon) { display:flex !important; visibility:visible !important; width:14px !important; height:14px !important; margin:1px; }
       #ztg-inline :focus { outline:none; }
       #ztg-inline :focus-visible { outline:2px solid var(--ztg-color,currentColor); outline-offset:-2px; }
       #ztg-inline [data-ztg-drop="join"] { outline:2px solid var(--ztg-color,#3977d5); outline-offset:-2px; box-shadow:inset 0 0 0 3px #ffffff88; }
@@ -383,6 +404,7 @@ var TabGroups = {
       root, collapsed: new Set(this.state.collapsed || []), lastSelected: tabs.selectedID, timer: null, disposed: false, seenTabs: new Map(), initializedTabs: false,
       dragged: null, draggedGroup: null, pendingMenu: null, signature: '', hoverTimer: null, hoverTarget: null, activitySelectedID: null,
       isDragging: () => c.dragged !== null || c.draggedGroup !== null,
+      acceptsTabDrop: event => nativeWindowTabs && event.dataTransfer?.types.includes('zotero/tab'),
       cancelHover: () => {
         if (c.hoverTimer !== null) win.clearTimeout(c.hoverTimer);
         c.hoverTimer = null; c.hoverTarget = null;
@@ -407,11 +429,20 @@ var TabGroups = {
         c.collapsed.delete(group);
         const heading = section.querySelector('.ztg-heading');
         heading.setAttribute('aria-expanded', 'true'); heading.textContent = heading.textContent.replace(/^▸/, '▾');
-        for (const tab of tabs._tabs.filter(t => t.type !== 'library' && this.groupOf(t) === group)) section.append(c.document(tab, group));
+        for (const tab of tabs._tabs.filter(t => this.isGroupedTab(t) && this.groupOf(t) === group)) section.append(c.document(tab, group));
       },
       mount: () => {
         const current = host.querySelector('.tab-bar-inner-container');
-        if (current && root.parentElement !== current) current.insertBefore(root, current.querySelector('.tabs-wrapper'));
+        if (current && root.parentElement !== current) {
+          current.insertBefore(root, current.querySelector(nativeWindowTabs ? '.scroll-end-arrow' : '.tabs-wrapper'));
+        }
+        if (nativeWindowTabs && current) {
+          host.setAttribute('data-ztg-native-window-tabs', '');
+          const libraryIDs = new Set(tabs._tabs.filter(t => !t.pinned && !this.isDocumentTab(t)).map(t => t.id));
+          for (const node of current.querySelectorAll('.tabs-wrapper .tab[data-id]')) {
+            node.toggleAttribute('data-ztg-library', libraryIDs.has(node.dataset.id));
+          }
+        }
         host.setAttribute('data-ztg-inline', 'true');
         const toolbar = doc.getElementById('zotero-tabs-toolbar');
         if (suggestions.parentElement !== toolbar || toolbar.lastElementChild !== suggestions) toolbar.append(suggestions);
@@ -429,13 +460,13 @@ var TabGroups = {
       isVertical: id => {
         if(!this.getSettings)return false;
         const settings=this.getSettings();
-        return this.state.groups.length>settings.groupCountThreshold||tabs._tabs.filter(t=>t.type!=='library'&&this.groupOf(t)===id).length>settings.verticalThreshold;
+        return this.state.groups.length>settings.groupCountThreshold||tabs._tabs.filter(t=>this.isGroupedTab(t)&&this.groupOf(t)===id).length>settings.verticalThreshold;
       },
       renderGroupList: () => {
         const group=this.orderedGroups().find(g=>g.id===c.groupListID);
         if(!group||!c.isVertical(group.id)){groupPanel.hidePopup();return;}
         const scroll=groupList.scrollTop;
-        const members=tabs._tabs.filter(t=>t.type!=='library'&&this.groupOf(t)===group.id);
+        const members=tabs._tabs.filter(t=>this.isGroupedTab(t)&&this.groupOf(t)===group.id);
         const availableWidth=Math.max(240,win.innerWidth-32),availableHeight=Math.max(100,Math.min(420,win.innerHeight-140));
         const rowLimit=Math.max(1,Math.floor((availableHeight-12)/38));
         const columns=Math.min(3,Math.max(1,Math.floor(availableWidth/280)),Math.max(1,Math.ceil(members.length/rowLimit)));
@@ -492,7 +523,9 @@ var TabGroups = {
       },
       item: (popup, label, action, attrs = {}) => {
         const n = this.xul(doc, 'menuitem'); n.setAttribute('label', label);
-        for (const [key, value] of Object.entries(attrs)) n.setAttribute(key, String(value));
+        for (const [key, value] of Object.entries(attrs)) {
+          if (value !== false) n.setAttribute(key, String(value));
+        }
         n.addEventListener('command', () => { if (!c.disposed) action(); });
         popup.append(n); return n;
       },
@@ -543,16 +576,18 @@ var TabGroups = {
           // Native checkbox menuitems replace the image slot with a checkmark.
           // Keep every swatch visible, and indicate selection in the right column.
           item.setAttribute('class', 'menuitem-iconic ztg-color-option');
-          item.style.setProperty('--ztg-swatch', color);
+          const swatch = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14"><rect x=".5" y=".5" width="13" height="13" rx="3" fill="${color}" stroke="#888" stroke-opacity=".35"/></svg>`);
+          item.setAttribute('image', swatch);
+          item.style.listStyleImage = `url("${swatch}")`;
           item.setAttribute('acceltext', g.color.toLowerCase() === color ? '✓' : '');
           item.setAttribute('tooltiptext', `${name} ${color}`);
         }
         c.item(palette, '自定义颜色…', () => this.customColor(win, g), { disabled: !!this.readOnly });
         const display = this.xul(doc, 'menu'); display.setAttribute('label','组内标签显示');
         const displayOptions=this.xul(doc, 'menupopup'); display.append(displayOptions); popup.append(display);
-        const groupTabs=tabs._tabs.filter(t=>t.type!=='library'&&this.groupOf(t)===g.id);
+        const groupTabs=tabs._tabs.filter(t=>this.isDocumentTab(t)&&this.groupOf(t)===g.id);
         for(const [value,label] of [['original','原文件名'],['note','备注'],['both','原文件名 + 备注']]) c.item(displayOptions,label,()=>this.setGroupDisplay(g.id,value),{type:'radio',name:'ztg-group-display',checked:groupTabs.length?groupTabs.every(t=>this.remark(t).mode===value):(this.state.groupDisplay[g.id]||'original')===value,disabled:!!this.readOnly});
-        const count = tabs._tabs.filter(t => t.type !== 'library' && this.groupOf(t) === g.id).length;
+        const count = groupTabs.filter(t => this.canCloseTab(tabs, t)).length;
         const autoDissolve=!!g.id&&this.getSettings&&this.getSettings().dissolveOnGroupClose;
         c.item(popup, '关闭分组下所有文献', () => { this.closeGroup(win, g.id); c.schedule(); }, { disabled: count === 0, tooltiptext: `关闭 ${count} 个阅读标签${autoDissolve?'，关闭后自动解散空分组':'，保留分组'}` });
       }),
@@ -573,7 +608,7 @@ var TabGroups = {
           menu.setAttribute('tooltiptext', `${title} · ${age}`);
           const actions = this.xul(doc, 'menupopup'); menu.append(actions); popup.append(menu);
           c.item(actions, '查看文献', () => c.reveal(candidate.tab.id));
-          c.item(actions, '关闭此文献标签页', () => { if (tabs._tabs.some(t => t.id === candidate.tab.id)) tabs.close(candidate.tab.id); c.schedule(); });
+          c.item(actions, '关闭此文献标签页', () => { if (tabs._tabs.some(t => t.id === candidate.tab.id && this.canCloseTab(tabs, t))) tabs.close(candidate.tab.id); c.schedule(); });
         }
         popup.append(this.xul(doc, 'menuseparator'));
         c.item(popup, '关闭以上建议的全部标签页', () => {
@@ -614,27 +649,40 @@ var TabGroups = {
         return { group, tabID, mode, marker: node,
           label: mode === 'join' ? `加入“${this.orderedGroups().find(g => g.id === group)?.name}”` : `排在“${String(tab?.title || '').slice(0, 40)}”${mode === 'before' ? '之前' : '之后'}` };
       },
-      drop: (event, group, tabID, node) => {
+      drop: async (event, group, tabID, node) => {
+        if (this.readOnly || (!c.isDragging() && !c.acceptsTabDrop(event))) return;
         event.preventDefault(); event.stopPropagation();
-        if (!c.isDragging() || this.readOnly) return;
         const plan = c.plan(event, node, group, tabID);
         if (c.draggedGroup !== null) {
           const id = c.draggedGroup; c.finishDrag(); this.moveGroup(id, group, plan.after); return;
         }
-        const id = c.dragged;
+        const localDrag = !!c.dragged;
+        let id = c.dragged;
+        if (id) {
+          c.finishDrag();
+        } else {
+          let data;
+          try { data = JSON.parse(event.dataTransfer.getData('zotero/tab')); }
+          catch { return; }
+          const source = this.mainWindows().find(w => w.Zotero_Tabs?.windowID === data?.windowID)?.Zotero_Tabs;
+          const sourceTab = source?._tabs.find(t => t.id === data.id);
+          if (!this.isGroupedTab(sourceTab) || !this.key(sourceTab)) return;
+          const targetIndex = tabs._tabs.findIndex(t => t.id === tabID);
+          const index = targetIndex < 0 || plan.mode === 'join' ? undefined : targetIndex + Number(plan.mode === 'after');
+          id = await source.moveToWindow(sourceTab.id, win, index);
+        }
         const tab = tabs._tabs.find(t => t.id === id);
-        c.finishDrag();
-        if (!tab || !this.key(tab) || this.readOnly) return;
+        if (!this.isGroupedTab(tab) || !this.key(tab) || c.disposed) return;
         this.assign(tab, group);
-        if (plan.mode !== 'join' && tabID !== id) {
+        if (localDrag && plan.mode !== 'join' && tabID !== id) {
           const index = tabs._tabs.findIndex(t => t.id === tabID);
-          if (index > 0) tabs.move(id, index + (plan.mode === 'after' ? 1 : 0));
+          if (index >= 0) tabs.move(id, index + (plan.mode === 'after' ? 1 : 0));
         }
         c.refresh();
       },
       target: (node, group, tabID) => {
         node.addEventListener('dragover', e => {
-          if (!c.isDragging() || this.readOnly) return;
+          if ((!c.isDragging() && !c.acceptsTabDrop(e)) || this.readOnly) return;
           e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'move';
           const plan = c.plan(e, node, group, tabID);
           c.clearDrop(); plan.marker.setAttribute('data-ztg-drop', plan.mode);
@@ -658,7 +706,10 @@ var TabGroups = {
           if (node.contains(e.relatedTarget)) return;
           c.clearDrop(); if (c.hoverTarget === node) c.cancelHover();
         });
-        node.addEventListener('drop', e => c.drop(e, group, tabID, node));
+        node.addEventListener('drop', e => {
+          c.clearDrop();
+          c.drop(e, group, tabID, node).catch(error => Zotero.logError(error));
+        });
       },
       document: (tab, group, number) => {
         const n = h('div'); n.className = 'tab ztg-document' + (tabs.selectedID === tab.id ? ' selected' : '');
@@ -670,12 +721,12 @@ var TabGroups = {
         title.className = 'ztg-title';
         const close = h('button', '×'); close.className = 'ztg-close'; close.title = '关闭文献'; close.setAttribute('aria-label', `关闭 ${title.textContent}`);
         close.onmousedown = e => e.stopPropagation();
-        close.onclick = e => { e.stopPropagation(); tabs.close(tab.id); c.schedule(); };
+        close.onclick = e => { e.stopPropagation(); if (this.canCloseTab(tabs, tab)) tabs.close(tab.id); c.schedule(); };
         if(number!==undefined){const index=h('span',String(number));index.className='ztg-index';index.setAttribute('aria-hidden','true');index.style.cssText='flex:0 0 26px;text-align:right;margin-inline-end:10px;opacity:.65;font-variant-numeric:tabular-nums;';n.append(index);}
         n.append(title, close);
         n.onmousedown = e => { if (e.button === 0 && !e.target.closest('button')) { n.removeAttribute('data-keyboard-focus');n.setAttribute('data-pointer-focus','true');e.stopPropagation(); c.reveal(tab.id); } };
         n.onblur=()=>{n.removeAttribute('data-pointer-focus');n.removeAttribute('data-keyboard-focus');};
-        n.onauxclick = e => { if (e.button === 1) { e.preventDefault(); tabs.close(tab.id); c.schedule(); } };
+        n.onauxclick = e => { if (e.button === 1) { e.preventDefault(); if (this.canCloseTab(tabs, tab)) tabs.close(tab.id); c.schedule(); } };
         n.onclick=e=>{if(n.closest('.ztg-group-list')&&!e.target.closest('button'))groupPanel.hidePopup();};
         n.oncontextmenu = e => c.openTabMenu(e, tab.id);
         n.onkeydown = e => {
@@ -686,7 +737,11 @@ var TabGroups = {
             const r = n.getBoundingClientRect(); c.openTabMenu({ preventDefault() {}, stopPropagation() {}, screenX: win.mozInnerScreenX + r.left, screenY: win.mozInnerScreenY + r.bottom }, tab.id); e.preventDefault();
           }
         };
-        n.ondragstart = e => { e.stopPropagation(); c.dragged = tab.id; c.draggedGroup = null; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('zotero/tab', tab.id); };
+        n.ondragstart = e => {
+          e.stopPropagation(); c.dragged = tab.id; c.draggedGroup = null;
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('zotero/tab', nativeWindowTabs ? JSON.stringify({ windowID: tabs.windowID, id: tab.id }) : tab.id);
+        };
         n.ondragend = () => { if (c.isDragging()) c.finishDrag(); };
         c.target(n, group, tab.id); return n;
       },
@@ -699,9 +754,9 @@ var TabGroups = {
         if (selectedChanged) {
           c.lastSelected = tabs.selectedID;
           const selected = tabs._tabs.find(t => t.id === tabs.selectedID);
-          if (selected && selected.type !== 'library') this.setCollapsed(this.groupOf(selected), false);
+          if (this.isGroupedTab(selected)) this.setCollapsed(this.groupOf(selected), false);
         }
-        const documents = tabs._tabs.filter(t => t.type !== 'library');
+        const documents = tabs._tabs.filter(t => this.isGroupedTab(t));
         // Selection must not recreate the pressed DOM node: doing so aborts a real
         // mouse drag before dragstart, even though synthetic drag tests still pass.
         for (const n of [...root.querySelectorAll('.ztg-document'),...groupList.querySelectorAll('.ztg-document')]) {
@@ -828,7 +883,10 @@ var TabGroups = {
       doc.querySelectorAll('.ztg-menu').forEach(n => n.remove());
       searchPanel.hidePopup(); searchPanel.remove(); searchButton.remove();
       groupPanel.hidePopup();groupPanel.remove();
-      host.removeAttribute('data-ztg-inline'); root.remove(); suggestions.remove(); style.remove(); this.windows.delete(win);
+      host.removeAttribute('data-ztg-inline');
+      host.removeAttribute('data-ztg-native-window-tabs');
+      host.querySelectorAll('[data-ztg-library]').forEach(node => node.removeAttribute('data-ztg-library'));
+      root.remove(); suggestions.remove(); style.remove(); this.windows.delete(win);
       if (c.toolsMenu) c.toolsMenu.remove();
     };
     this.windows.set(win, c);

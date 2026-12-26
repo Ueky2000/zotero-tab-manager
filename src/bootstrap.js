@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: MIT. Zotero 7–10 bootstrap. */
+/* SPDX-License-Identifier: MIT. Zotero 7–11 bootstrap. */
 var TMCore = null;
 var TabGroups = null;
 var TMStopped = false;
@@ -23,8 +23,9 @@ async function startup(data) {
   if (TMStopped) return;
   const root = data.rootURI || data.resourceURI.spec;
   TMCore = { Zotero, Services };
-  Services.scriptloader.loadSubScript(root + 'core.js', TMCore, 'UTF-8');
-  Services.scriptloader.loadSubScript(root + 'features.js', TMCore, 'UTF-8');
+  for (const script of ['core.js', 'features.js']) {
+    Services.scriptloader.loadSubScriptWithOptions(root + script, { target: TMCore, charset: 'UTF-8', allowUnsafeURL: true });
+  }
   const plugin = TMCore.TabGroups;
   TabGroups = plugin;
   plugin.load();

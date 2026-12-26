@@ -1,16 +1,16 @@
-"""Build the Zotero 7–10 XPI and update manifest. Python 3, stdlib only."""
+"""Build the Zotero 7–11 XPI and update manifest. Python 3, stdlib only."""
 from pathlib import Path
 import hashlib,json,zipfile
 
 ROOT=Path(__file__).resolve().parent.parent
 SRC=ROOT/'src'
-RUNTIME=['bootstrap.js','core.js','features.js','preferences.xhtml','manifest.json','LICENSE','icon.png','icon64.png']+[f'icon-{n}.png' for n in [16,32,48,96,128,256]]
+RUNTIME=['bootstrap.js','core.js','features.js','preferences.js','preferences.xhtml','manifest.json','LICENSE','icon.png','icon64.png']+[f'icon-{n}.png' for n in [16,32,48,96,128,256]]
 
 def build():
     manifest=json.loads((SRC/'manifest.json').read_text(encoding='utf-8'))
     version=manifest['version']; app=manifest['applications']['zotero']; addon=app['id']
     assert app['strict_min_version']=='7.0'
-    assert app['strict_max_version']=='10.0.*'
+    assert app['strict_max_version']=='11.*'
     destination=ROOT/'dist';destination.mkdir(exist_ok=True)
     xpi=destination/f'tab-manager-{version}.xpi'
     with zipfile.ZipFile(xpi,'w',zipfile.ZIP_DEFLATED) as archive:
@@ -25,7 +25,7 @@ def build():
                 content=content.replace(b'\r\n',b'\n')
             archive.writestr(info,content)
     digest=hashlib.sha256(xpi.read_bytes()).hexdigest()
-    # Only advertise updates to Zotero 7–10. Older update clients skip entries
+    # Only advertise updates to Zotero 7–11. Older update clients skip entries
     # without a gecko application target; historical release assets stay intact.
     updates={'addons':{addon:{'updates':[{'version':version,
         'update_link':f'https://raw.githubusercontent.com/Ueky2000/zotero-tab-manager/main/dist/{xpi.name}',

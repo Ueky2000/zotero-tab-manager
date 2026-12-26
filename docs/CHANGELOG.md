@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1 — 2026-12-26
+
+- Add Zotero 11 installation and update support.
+- Keep native library and pinned tabs visible alongside grouped reading tabs, and preserve group assignments when documents are pinned.
+- Support moving reading tabs into groups in another Zotero window.
+- Update the script loader, preference pane and context menus for the Firefox 153 platform.
+
 ## 1.0.0 — 2026-11-19
 
 - Publish the first stable release for Zotero 7–10, retaining the plugin ID and existing local data schema so groups, notes, settings and saved reading workspaces remain usable.

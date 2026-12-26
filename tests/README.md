@@ -35,7 +35,7 @@ The test-only bootstrap removes remote repository `<message>` notices from updat
 
 Use `--suite workspace` for the 20-document recovery regression. It loads a real PDF before saving, closes all 20 tabs, restores, verifies the active PDF, then selects and parses every other saved PDF. It also checks repeated restoration, existing/newer papers, recreated groups, unchanged snapshots, missing-file handling and the actual failure-details UI. Native timer waits and isolated synthetic data are used throughout.
 
-`compat-harness.js` is packaged directly as `run.js` in the isolated harness. It has no generated copy or transpiler dependency. Current tests target Zotero 7–10; older reports remain as historical records.
+`compat-harness.js` is packaged directly as `run.js` in the isolated harness. Current tests target Zotero 7–11. On Zotero 11, the group suite also checks unloaded library tabs, native pins, a reader-only window and a synthesized cross-window drop.
 
 `integration.js` contains the broader Zotero 7 regression suite. It is intended for an existing development session with at least two distinct open attachment tabs. Its `runInlineTests(Zotero, Services, coreURL, env)` helper temporarily loads the shared core and restores preferences, selection, tab order and the original installed plugin in `finally`. Pass the URL of `src/core.js` as `coreURL`. The optional `env` supports a host-provided undo hook. It is not shipped in the XPI.
 

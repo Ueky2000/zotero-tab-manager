@@ -23,7 +23,7 @@ Quand on ouvre des dizaines d'articles, les onglets s'accumulent, les titres son
 
 Les groupes et les onglets des documents partagent la même ligne. Fermer des onglets ne supprime ni les références ni les pièces jointes de la bibliothèque.
 
-À partir de la **v1.0.0**, Tab Manager prend en charge **Zotero 7–10**.
+La **v1.0.1** prend en charge **Zotero 7–11**.
 
 ## Installation
 
@@ -44,7 +44,7 @@ Vous pouvez installer par-dessus une ancienne version en conservant vos réglage
 - **Fermer les onglets d'un groupe :** le menu du groupe ferme les onglets de lecture en conservant leur appartenance au groupe.
 
 <details>
-<summary>Dernières mises à jour · v1.0.0 stable : Priorité à Zotero 7–10</summary>
+<summary>Version stable v1.0.0</summary>
 
 - Suppression du code spécifique à Zotero 6, de sa fenêtre de paramètres séparée et de la transpilation. Le plugin utilise les interfaces natives de Zotero 7–10.
 - Une installation par-dessus l'ancienne version conserve les groupes, couleurs, remarques, paramètres et espaces de lecture enregistrés.
@@ -56,7 +56,7 @@ Vous pouvez installer par-dessus une ancienne version en conservant vos réglage
 
 ## Compatibilité
 
-**La v1.0.0 et les versions suivantes prennent en charge Zotero 7.0–10.0.x.**
+**La v1.0.1 prend en charge Zotero 7.0 à 11.x.**
 
 > **Utilisateurs de Zotero 6 : téléchargez la [0.6.6](https://github.com/Ueky2000/zotero-tab-manager/releases/tag/v0.6.6).** Afin de réduire les coûts de maintenance, les mises à jour et la maintenance pour Zotero 6 ont pris fin.
 

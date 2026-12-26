@@ -43,7 +43,7 @@ Object.assign(TabGroups, {
     if (Object.prototype.hasOwnProperty.call(patch, 'defaultDisplay')) {
       for (const group of this.orderedGroups()) this.state.groupDisplay[group.id] = next.defaultDisplay;
       for (const win of this.windows.keys()) for (const tab of win.Zotero_Tabs._tabs) {
-        if (tab.type === 'library') continue;
+        if (!this.isDocumentTab(tab)) continue;
         const remark = this.state.remarks[this.key(tab)];
         if (remark) delete remark.mode;
       }
@@ -72,12 +72,13 @@ Object.assign(TabGroups, {
   },
   syncTabs(win, c) {
     if (this.readOnly) return;
-    const current = win.Zotero_Tabs._tabs.filter(t => t.type !== 'library');
+    const current = win.Zotero_Tabs._tabs.filter(t => this.isDocumentTab(t));
     const survivingKeys = new Set();
     for (const [otherWin, controller] of this.windows) {
       for (const tab of otherWin.Zotero_Tabs._tabs) {
         const previous = controller.seenTabs.get(tab.id);
-        if (previous && previous.key) survivingKeys.add(previous.key);
+        const key = previous?.key || (otherWin !== win && this.key(tab));
+        if (key) survivingKeys.add(key);
       }
     }
     let changed = false;
@@ -95,7 +96,7 @@ Object.assign(TabGroups, {
         this.state.assignments[key] = this.restoreGroupRecord(this.state.closedGroups[key]);
         delete this.state.closedGroups[key];
         changed = true;
-      } else if (!remember && c.initializedTabs) {
+      } else if (!remember && c.initializedTabs && this.state.closedGroups[key]) {
         delete this.state.assignments[key]; delete this.state.closedGroups[key]; changed = true;
       }
     }
@@ -110,7 +111,7 @@ Object.assign(TabGroups, {
     const rows = [];
     for (const [win] of this.windows) for (const tab of win.Zotero_Tabs._tabs) {
       const key = this.key(tab);
-      if (tab.type !== 'library' && key) rows.push({win,tab,key});
+      if (key) rows.push({win,tab,key});
     }
     return rows;
   },
@@ -197,10 +198,11 @@ Object.assign(TabGroups, {
       for (const [win] of this.windows) {
         const tabs=win.Zotero_Tabs;
         if(typeof tabs.move!=='function')continue;
-        let position=1;
+        let position=0;
         for(const entry of snapshot.tabs) {
-          const tab=tabs._tabs.find(t=>t.type!=='library'&&this.key(t)===entry.key);
+          const tab=tabs._tabs.find(t=>this.isGroupedTab(t)&&this.key(t)===entry.key);
           if(!tab)continue;
+          while (position < tabs._tabs.length && !this.isGroupedTab(tabs._tabs[position])) position++;
           const index=tabs._tabs.indexOf(tab);
           if(index!==position)tabs.move(tab.id,index<position?position+1:position);
           position++;
@@ -229,7 +231,7 @@ Object.assign(TabGroups, {
     this.pluginRoot=root;
     this.pluginVersion=version;
     Zotero.TabManagerPlugin=this;
-    this.settingsPane=await Zotero.PreferencePanes.register({pluginID:'tab-groups@local.zotero',id:'tab-manager-settings',label:'Tab Manager',src:'preferences.xhtml',image:'icon-32.png'});
+    this.settingsPane=await Zotero.PreferencePanes.register({pluginID:'tab-groups@local.zotero',id:'tab-manager-settings',label:'Tab Manager',src:'preferences.xhtml',scripts:['preferences.js'],image:'icon-32.png'});
   },
   openSettings(win) {
     return Zotero.Utilities.Internal.openPreferences(this.settingsPane);

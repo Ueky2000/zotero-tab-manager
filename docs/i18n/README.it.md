@@ -23,7 +23,7 @@ Quando apri decine di articoli, le schede si affollano, i titoli vengono troncat
 
 Gruppi e schede dei documenti occupano la stessa riga. Chiudere le schede non elimina documenti o allegati dalla libreria.
 
-A partire dalla **v1.0.0**, Tab Manager supporta **Zotero 7–10**.
+La **v1.0.1** supporta **Zotero 7–11**.
 
 ## Installazione
 
@@ -44,7 +44,7 @@ Puoi installare sopra una versione precedente mantenendo le impostazioni. Riavvi
 - **Chiudi le schede del gruppo:** il menu contestuale chiude le schede di lettura e conserva le assegnazioni.
 
 <details>
-<summary>Novità · v1.0.0 stabile: Dedicata a Zotero 7–10</summary>
+<summary>Versione stabile v1.0.0</summary>
 
 - Rimossi il codice specifico per Zotero 6, la sua finestra di impostazioni separata e la transpilazione. Vengono usate le interfacce native di Zotero 7–10.
 - Installando sopra una versione precedente, gruppi, colori, annotazioni, impostazioni e spazi di lettura salvati restano utilizzabili.
@@ -56,7 +56,7 @@ Puoi installare sopra una versione precedente mantenendo le impostazioni. Riavvi
 
 ## Compatibilità
 
-**La v1.0.0 e le versioni successive supportano Zotero 7.0–10.0.x.**
+**La v1.0.1 supporta le versioni da Zotero 7.0 a 11.x.**
 
 > **Gli utenti di Zotero 6 devono scaricare la [0.6.6](https://github.com/Ueky2000/zotero-tab-manager/releases/tag/v0.6.6).** Per ridurre i costi di manutenzione, gli aggiornamenti e la manutenzione per Zotero 6 sono terminati.
 

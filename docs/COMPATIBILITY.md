@@ -1,5 +1,19 @@
 # Compatibility record
 
+## Version 1.0.1 — 2026-12-26
+
+Installation and updates target Zotero 7.0 through 11.x. On Zotero 11, the native strip displays library tabs and pinned tabs. Pinned documents remain searchable and rejoin their saved groups when unpinned. Grouped tabs can move into a group in another main window, including a window with only reader tabs. [Zotero 11 developer notes](https://www.zotero.org/support/dev/zotero_11_for_developers)
+
+The tests use the packaged XPI in isolated Windows profiles with synthetic libraries. The Zotero 11 workspace test verifies that all 20 restored PDFs render, that a second restore avoids duplicates, and that missing files are reported in settings. Mouse input and cross-window drops are synthesized. Physical dragging, macOS and Linux were outside this run.
+
+| Zotero | Install, lifecycle and overflow | Groups and settings | Workspace recovery |
+| --- | ---: | ---: | ---: |
+| 11.0 | 47 passed | 58 passed | 32 passed |
+| 10.0.11 | | 50 passed | |
+| 7.0.32 | | 50 passed | |
+
+The individual reports and the tested package digest are in [tests/results/v1.0.1](../tests/results/v1.0.1).
+
 ## Version 1.0.0 — 2026-11-19
 
 Starting with this stable release, current installation, updates and runtime tests target Zotero 7–10 only. Zotero 6 users should download [0.6.6](https://github.com/Ueky2000/zotero-tab-manager/releases/tag/v0.6.6). Further Zotero 6 updates and maintenance have ended to reduce maintenance costs; the older records below remain historical evidence for those releases.

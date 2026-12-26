@@ -1,4 +1,4 @@
-/* Test-only bootstrap for Zotero 7–10. Never install in a real profile. */
+/* Test-only bootstrap for Zotero 7–11. Never install in a real profile. */
 var HS=Services;
 async function startup(data) {
   var Z=Zotero;
@@ -13,7 +13,7 @@ async function startup(data) {
   };
   await Z.initializationPromise;
   var root=data.rootURI||data.resourceURI.spec,scope={ChromeUtils:ChromeUtils,Components:Components};
-  HS.scriptloader.loadSubScript(root+'run.js',scope,'UTF-8');
+  HS.scriptloader.loadSubScriptWithOptions(root+'run.js',{target:scope,charset:'UTF-8',allowUnsafeURL:true});
   if(Z.Prefs.get('extensions.tabManager.testSuite',true)==='workspace')
     await scope.runWorkspaceHarness(Z,HS,Z.Prefs.get('extensions.tabManager.testOutput',true),Z.Prefs.get('extensions.tabManager.testFixtures',true));
   else if(Z.Prefs.get('extensions.tabManager.testSuite',true)==='groups')

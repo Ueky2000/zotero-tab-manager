@@ -23,7 +23,7 @@ Reading often means opening dozens of papers at once. Tabs crowd together, title
 
 Groups and paper tabs share one row. Closing tabs never deletes library items or attachments.
 
-Starting with **v1.0.0**, Tab Manager supports **Zotero 7–10**.
+**v1.0.1** supports **Zotero 7–11**.
 
 ## Installation
 
@@ -44,7 +44,7 @@ Install over an older version to keep your settings. Restart Zotero if necessary
 - **Close group tabs:** The group's context menu closes its reading tabs and preserves group assignments.
 
 <details>
-<summary>Latest updates · v1.0.0 stable release: Focused on Zotero 7–10</summary>
+<summary>v1.0.0 stable release</summary>
 
 - Remove Zotero 6 runtime code, its standalone settings window and transpilation. Use native Zotero 7–10 interfaces.
 - Existing groups, colors, remarks, settings and saved reading workspaces remain usable when installing over an older version.
@@ -56,7 +56,7 @@ Install over an older version to keep your settings. Restart Zotero if necessary
 
 ## Compatibility
 
-**v1.0.0 and later support Zotero 7.0–10.0.x.**
+**v1.0.1 supports Zotero 7.0 through 11.x.**
 
 > **Zotero 6 users: download [0.6.6](https://github.com/Ueky2000/zotero-tab-manager/releases/tag/v0.6.6).** To reduce maintenance costs, this plugin no longer receives updates or maintenance for Zotero 6.
 
