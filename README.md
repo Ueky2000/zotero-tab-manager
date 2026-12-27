@@ -12,6 +12,7 @@
   <a href="https://www.zotero.org/"><img src="https://img.shields.io/badge/Zotero-8-d9ab3c?style=flat-square&amp;logo=zotero&amp;logoColor=CC2936&amp;labelColor=555555" alt="Zotero 8"></a>
   <a href="https://www.zotero.org/"><img src="https://img.shields.io/badge/Zotero-9-6ba753?style=flat-square&amp;logo=zotero&amp;logoColor=CC2936&amp;labelColor=555555" alt="Zotero 9"></a>
   <a href="https://www.zotero.org/"><img src="https://img.shields.io/badge/Zotero-10-24a698?style=flat-square&amp;logo=zotero&amp;logoColor=CC2936&amp;labelColor=555555" alt="Zotero 10"></a>
+  <a href="https://www.zotero.org/"><img src="https://img.shields.io/badge/Zotero-11-4f7edb?style=flat-square&amp;logo=zotero&amp;logoColor=CC2936&amp;labelColor=555555" alt="Zotero 11"></a>
 </p>
 
 <p align="center">
